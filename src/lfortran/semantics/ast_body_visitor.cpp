@@ -10217,19 +10217,59 @@ public:
         }
     }
 
-    // Whether the array bounds or the character length of a variable of
-    // `function` refer to the variable `variable`.
-    static bool is_used_in_declared_types(const ASR::Function_t &function,
+    // Whether `e` is a chain of non-allocatable, non-pointer, non-polymorphic
+    // struct member accesses rooted at `variable`.
+    static bool is_safe_struct_member_chain(const ASR::expr_t *e,
             const ASR::symbol_t *variable) {
+        if (ASR::is_a<ASR::Var_t>(*e)) {
+            return ASR::down_cast<ASR::Var_t>(e)->m_v == variable;
+        }
+        if (ASR::is_a<ASR::StructInstanceMember_t>(*e)) {
+            const ASR::StructInstanceMember_t *sim =
+                ASR::down_cast<ASR::StructInstanceMember_t>(e);
+            ASR::ttype_t *m_type = sim->m_type;
+            ASR::ttype_t *decl_type = ASRUtils::symbol_type(sim->m_m);
+            if (ASRUtils::is_allocatable(m_type) || ASRUtils::is_pointer(m_type)
+                    || ASRUtils::is_allocatable(decl_type) || ASRUtils::is_pointer(decl_type)
+                    || ASRUtils::is_class_type(
+                        ASRUtils::type_get_past_allocatable_pointer(m_type))
+                    || ASRUtils::is_class_type(
+                        ASRUtils::type_get_past_allocatable_pointer(decl_type))) {
+                return false;
+            }
+            return is_safe_struct_member_chain(sim->m_v, variable);
+        }
+        return false;
+    }
+
+    // Whether the array bounds or the character length of a variable of
+    // `function` refer to `variable` in a way that cannot be evaluated safely
+    // on a local placeholder. For a plain (non-allocatable, non-pointer)
+    // SAVE derived-type placeholder, reading non-allocatable, non-pointer,
+    // non-polymorphic intrinsic components (e.g. `s%n`) is well-defined since
+    // the SAVE placeholder is zero-/default-initialized.
+    static bool is_used_in_declared_types(const ASR::Function_t &function,
+            const ASR::symbol_t *variable, bool is_plain_saved_struct = false) {
         struct FindVariable : public ASR::BaseWalkVisitor<FindVariable> {
             const ASR::symbol_t *variable;
+            bool is_plain_saved_struct;
             bool found = false;
-            FindVariable(const ASR::symbol_t *variable) : variable(variable) {}
+            FindVariable(const ASR::symbol_t *variable, bool is_plain_saved_struct)
+                : variable(variable), is_plain_saved_struct(is_plain_saved_struct) {}
+            void visit_StructInstanceMember(const ASR::StructInstanceMember_t &x) {
+                if (is_plain_saved_struct
+                        && !ASR::is_a<ASR::StructType_t>(
+                            *ASRUtils::extract_type(x.m_type))
+                        && is_safe_struct_member_chain(&x.base, variable)) {
+                    return;
+                }
+                ASR::BaseWalkVisitor<FindVariable>::visit_StructInstanceMember(x);
+            }
             void visit_Var(const ASR::Var_t &x) {
                 found = found || x.m_v == variable;
             }
         };
-        FindVariable finder(variable);
+        FindVariable finder(variable, is_plain_saved_struct);
         for (auto &item : function.m_symtab->get_scope()) {
             if (ASR::is_a<ASR::Variable_t>(*item.second)) {
                 finder.visit_ttype(*ASR::down_cast<ASR::Variable_t>(item.second)->m_type);
@@ -10489,9 +10529,10 @@ public:
                             && !(ASR::is_a<ASR::StructType_t>(*raw_type)
                                 && ASRUtils::struct_needs_finalization(
                                     ASRUtils::get_struct_sym_from_struct_expr(master_function_arg)))
-                            // The master would read the undefined placeholder.
+                            // The master would read an undefined or null placeholder.
                             && !is_used_in_declared_types(*master_function,
-                                ASR::down_cast<ASR::Var_t>(master_function_arg)->m_v)) {
+                                ASR::down_cast<ASR::Var_t>(master_function_arg)->m_v,
+                                ASR::is_a<ASR::StructType_t>(*raw_type))) {
                         // The entry point does not have this dummy argument and does not reference it:
                         // pass a local variable of its type.
                         ASR::Variable_t* master_var = ASR::down_cast<ASR::Variable_t>(
