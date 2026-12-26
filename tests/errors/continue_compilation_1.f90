@@ -7344,13 +7344,13 @@ contains
     end subroutine
 end module
 
-! The bounds of `w` depend on `p`, which the procedure itself does not have.
+! The bounds of `w` depend on allocatable `p`, which the procedure itself does not have.
 subroutine cc1_entry_bounds(k)  ! {Error} Argument type not supported yet
     type :: t
         integer :: n
     end type
     integer :: k
-    type(t) :: p
+    type(t), allocatable :: p
     integer :: w(p%n)
     k = 1
     return
