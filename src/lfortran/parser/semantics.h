@@ -1754,13 +1754,11 @@ ast_t* builtin3(Allocator &al, LCompilers::diag::Diagnostics &diagnostics,
 #define READ0(args0, l) READ1(p.m_a, args0, empty_vecast(), l)
 #define READ(args0, args, l) READ1(p.m_a, args0, args, l)
 #define READ2(arg, args, l) make_Read_t(p.m_a, l, 0, \
-        EXPR(INTEGER(arg, l)), nullptr, 0, nullptr, 0, EXPRS(args), args.size(), nullptr)
+        EXPR(arg), nullptr, 0, nullptr, 0, EXPRS(args), args.size(), nullptr)
 #define READ3(args, l) make_Read_t(p.m_a, l, 0, \
         nullptr, nullptr, 0, nullptr, 0, EXPRS(args), args.size(), nullptr)
 #define READ4(arg, l) make_Read_t(p.m_a, l, 0, \
-        EXPR(INTEGER(arg, l)), nullptr, 0, nullptr, 0, nullptr, 0, nullptr)
-#define READ5(arg, args, l) make_Read_t(p.m_a, l, 0, \
-        EXPR(STRING(arg, l)), nullptr, 0, nullptr, 0, EXPRS(args), args.size(), nullptr)
+        EXPR(arg), nullptr, 0, nullptr, 0, nullptr, 0, nullptr)
 #define READ6(l) make_Read_t(p.m_a, l, 0, \
         nullptr, nullptr, 0, nullptr, 0, nullptr, 0, nullptr)
 

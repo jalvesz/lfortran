@@ -398,6 +398,7 @@ void yyerror(YYLTYPE *yyloc, LCompilers::LFortran::Parser &p,
 
 %type <ast> designator
 %type <ast> file_unit_expr
+%type <ast> read_format_expr
 %type <ast> signed_numeric_constant
 %type <ast> expr
 %type <ast> array_ctor_type_spec
@@ -2103,15 +2104,38 @@ write_statement
     | KW_WRITE "(" write_arg_list ")" { $$ = WRITE0($3, @$); }
     ;
 
+read_format_expr
+    : designator { $$ = $1; }
+    | TK_INTEGER { $$ = INTEGER($1, @$); }
+    | TK_STRING { $$ = STRING($1, @$); }
+    | read_format_expr "+" expr { $$ = ADD($1, $3, @$); }
+    | read_format_expr "-" expr { $$ = SUB($1, $3, @$); }
+    | read_format_expr "*" expr { $$ = MUL($1, $3, @$); }
+    | read_format_expr "/" expr { $$ = DIV($1, $3, @$); }
+    | read_format_expr "**" expr { $$ = POW($1, $3, @$); }
+    | read_format_expr "//" expr { $$ = STRCONCAT($1, $3, @$); }
+    | read_format_expr "==" expr { $$ = EQ($1, $3, @$); }
+    | read_format_expr "/=" expr { $$ = NE($1, $3, @$); }
+    | read_format_expr "<" expr { $$ = LT($1, $3, @$); }
+    | read_format_expr "<=" expr { $$ = LE($1, $3, @$); }
+    | read_format_expr ">" expr { $$ = GT($1, $3, @$); }
+    | read_format_expr ">=" expr { $$ = GE($1, $3, @$); }
+    | read_format_expr ".and." expr { $$ = AND($1, $3, @$); }
+    | read_format_expr ".or." expr { $$ = OR($1, $3, @$); }
+    | read_format_expr ".xor." expr { $$ = XOR($1, $3, @$); }
+    | read_format_expr ".eqv." expr { $$ = EQV($1, $3, @$); }
+    | read_format_expr ".neqv." expr { $$ = NEQV($1, $3, @$); }
+    | read_format_expr TK_DEF_OP expr { $$ = DEFOP($1, $2, $3, @$); }
+    ;
+
 read_statement
     : KW_READ "(" write_arg_list ")" expr_list { $$ = READ($3, $5, @$); }
     | KW_READ "(" write_arg_list ")" "," expr_list { $$ = READ($3, $6, @$); }
     | KW_READ "(" write_arg_list ")" { $$ = READ0($3, @$); }
-    | KW_READ TK_INTEGER "," expr_list { $$ = READ2($2, $4, @$); }
     | KW_READ "*" "," expr_list_opt { $$ = READ3($4, @$); }
     | KW_READ "*" { $$ = READ6(@$); }
-    | KW_READ TK_INTEGER { $$ = READ4($2, @$); }
-    | KW_READ TK_STRING "," expr_list { $$ = READ5($2, $4, @$); }
+    | KW_READ read_format_expr "," expr_list { $$ = READ2($2, $4, @$); }
+    | KW_READ read_format_expr { $$ = READ4($2, @$); }
     ;
 
 nullify_statement
