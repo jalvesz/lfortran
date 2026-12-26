@@ -18737,7 +18737,8 @@ ASR::symbol_t* SymbolDuplicator::duplicate_Namelist(ASR::Namelist_t* namelist,
     }
     return ASR::down_cast<ASR::symbol_t>(ASR::make_Namelist_t(
         al, namelist->base.base.loc, destination_symtab,
-        namelist->m_group_name, var_list.p, var_list.size()));
+        namelist->m_group_name, var_list.p, var_list.size(),
+        namelist->m_access));
 }
 
 ASR::symbol_t* SymbolDuplicator::duplicate_CommonBlock(ASR::CommonBlock_t* common_block,

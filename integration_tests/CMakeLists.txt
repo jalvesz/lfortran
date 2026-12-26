@@ -1857,6 +1857,7 @@ RUN(NAME namelist_58 LABELS gfortran llvm) # automatic (non-constant dimension) 
 RUN(NAME namelist_59 LABELS gfortran llvm) # values written by a namelist WRITE read back unchanged
 RUN(NAME namelist_60 LABELS gfortran llvm) # "$" and "&" in text between namelist groups
 RUN(NAME namelist_61 LABELS gfortran llvm) # character array components of derived-type arrays in namelist READ/WRITE
+RUN(NAME namelist_62 LABELS gfortran llvm) # PUBLIC and PRIVATE access-spec for namelist groups
 RUN(NAME namelist_iomsg_01 LABELS gfortran llvm)
 RUN(NAME namelist_element_01 LABELS gfortran llvm) # several values after an array element in namelist READ
 RUN(NAME namelist_null_01 LABELS gfortran llvm) # null values in namelist READ (#16994, #18215)
