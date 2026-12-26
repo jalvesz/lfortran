@@ -2424,8 +2424,11 @@ public:
         if (ASR::is_a<ASR::Struct_t>(*sym)) {
             return ASR::down_cast<ASR::Struct_t>(sym)->m_access != ASR::accessType::Private;
         }
+        if (ASR::is_a<ASR::Namelist_t>(*sym)) {
+            return ASR::down_cast<ASR::Namelist_t>(sym)->m_access != ASR::accessType::Private;
+        }
         if (ASR::is_a<ASR::Requirement_t>(*sym) || ASR::is_a<ASR::Template_t>(*sym)
-                || ASR::is_a<ASR::Union_t>(*sym) || ASR::is_a<ASR::Namelist_t>(*sym)) {
+                || ASR::is_a<ASR::Union_t>(*sym)) {
             return true;
         }
         return false;
@@ -14106,6 +14109,9 @@ public:
                                         } else if (ASR::is_a<ASR::Function_t>(*sym_)) {
                                             ASR::Function_t *f = ASR::down_cast<ASR::Function_t>(sym_);
                                             f->m_access = ASR::accessType::Private;
+                                        } else if (ASR::is_a<ASR::Namelist_t>(*sym_)) {
+                                            ASR::Namelist_t *nml = ASR::down_cast<ASR::Namelist_t>(sym_);
+                                            nml->m_access = ASR::accessType::Private;
                                         }
                                     }
                                 } else if (sa->m_attr == AST::simple_attributeType
@@ -14128,6 +14134,9 @@ public:
                                         } else if (ASR::is_a<ASR::Function_t>(*sym_)) {
                                             ASR::Function_t *f = ASR::down_cast<ASR::Function_t>(sym_);
                                             f->m_access = ASR::accessType::Public;
+                                        } else if (ASR::is_a<ASR::Namelist_t>(*sym_)) {
+                                            ASR::Namelist_t *nml = ASR::down_cast<ASR::Namelist_t>(sym_);
+                                            nml->m_access = ASR::accessType::Public;
                                         }
                                     }
                                 } else if (sa->m_attr == AST::simple_attributeType
@@ -15864,10 +15873,10 @@ public:
                         std::string group_name = to_lower(group.m_name);
                         Vec<ASR::symbol_t*> var_list;
                         var_list.reserve(al, group.n_objects);
-                        if (current_scope->get_symbol(group_name) != nullptr) {
+                        ASR::symbol_t *existing_sym = current_scope->get_symbol(group_name);
+                        if (existing_sym != nullptr && ASR::is_a<ASR::Namelist_t>(*existing_sym)) {
                             ASR::Namelist_t* existing_namelist =
-                                ASR::down_cast<ASR::Namelist_t>(
-                                    current_scope->get_symbol(group_name));
+                                ASR::down_cast<ASR::Namelist_t>(existing_sym);
                             for (size_t i = 0; i < existing_namelist->n_var_list; i++) {
                                 var_list.push_back(al, existing_namelist->m_var_list[i]);
                             }
@@ -15917,9 +15926,13 @@ public:
                             }
                             var_list.push_back(al, member);
                         }
+                        ASR::accessType nml_access = dflt_access;
+                        if (assgnd_access.count(group_name)) {
+                            nml_access = assgnd_access[group_name];
+                        }
                         ASR::asr_t* namelist = ASR::make_Namelist_t(al,
                             group.loc, current_scope, s2c(al, group_name),
-                            var_list.p, var_list.n);
+                            var_list.p, var_list.n, nml_access);
                         consume_submodule_host_symbol(current_scope, group_name);
                         current_scope->add_or_overwrite_symbol(s2c(al, group_name),
                             ASR::down_cast<ASR::symbol_t>(namelist));
@@ -41340,6 +41353,9 @@ public:
                 current_scope->add_symbol(item.first, ASR::down_cast<ASR::symbol_t>(v));
             } else if( ASR::is_a<ASR::Namelist_t>(*item.second) ) {
                 ASR::Namelist_t *nml = ASR::down_cast<ASR::Namelist_t>(item.second);
+                if (!to_submodule && nml->m_access == ASR::accessType::Private) {
+                    continue;
+                }
                 // `nml` is the Namelist in a module. Now we construct
                 // an ExternalSymbol that points to it.
                 Str name;
@@ -41570,6 +41586,13 @@ public:
             current_scope->add_or_overwrite_symbol(local_sym, ASR::down_cast<ASR::symbol_t>(temp));
         } else if (ASR::is_a<ASR::Namelist_t>(*t)) {
             ASR::Namelist_t *nml = ASR::down_cast<ASR::Namelist_t>(t);
+            if (nml->m_access == ASR::accessType::Private) {
+                diag.add(diag::Diagnostic(
+                    "Private namelist `" + local_sym + "` cannot be imported",
+                    diag::Level::Error, diag::Stage::Semantic, {
+                        diag::Label("", {loc})}));
+                throw SemanticAbort();
+            }
             ASR::asr_t *v = ASR::make_ExternalSymbol_t(
                 al, loc,
                 current_scope,
@@ -41580,15 +41603,23 @@ public:
             current_scope->add_symbol(local_sym, ASR::down_cast<ASR::symbol_t>(v));
         } else if (ASR::is_a<ASR::ExternalSymbol_t>(*t)) {
             ASR::ExternalSymbol_t* ext_sym = ASR::down_cast<ASR::ExternalSymbol_t>(t);
-            if (ext_sym->m_access == ASR::accessType::Private &&
-                    ASR::is_a<ASR::Variable_t>(
-                        *ASRUtils::symbol_get_past_external(t))) {
-                // A use-associated variable that `m` does not re-export.
-                diag.add(diag::Diagnostic(
-                    "Private variable `" + local_sym + "` cannot be imported",
-                    diag::Level::Error, diag::Stage::Semantic, {
-                        diag::Label("", {loc})}));
-                throw SemanticAbort();
+            if (ext_sym->m_access == ASR::accessType::Private) {
+                ASR::symbol_t *past = ASRUtils::symbol_get_past_external(t);
+                if (ASR::is_a<ASR::Variable_t>(*past)) {
+                    // A use-associated variable that `m` does not re-export.
+                    diag.add(diag::Diagnostic(
+                        "Private variable `" + local_sym + "` cannot be imported",
+                        diag::Level::Error, diag::Stage::Semantic, {
+                            diag::Label("", {loc})}));
+                    throw SemanticAbort();
+                } else if (ASR::is_a<ASR::Namelist_t>(*past)) {
+                    // A use-associated namelist that `m` does not re-export.
+                    diag.add(diag::Diagnostic(
+                        "Private namelist `" + local_sym + "` cannot be imported",
+                        diag::Level::Error, diag::Stage::Semantic, {
+                            diag::Label("", {loc})}));
+                    throw SemanticAbort();
+                }
             }
             ASR::asr_t* temp = ASR::make_ExternalSymbol_t(
                 al, loc,

@@ -1724,6 +1724,13 @@ public:
                 } else if (en->m_access != ASR::accessType::Private) {
                     en->m_access = dflt_access;
                 }
+            } else if (ASR::is_a<ASR::Namelist_t>(*item.second)) {
+                ASR::Namelist_t *nml = ASR::down_cast<ASR::Namelist_t>(item.second);
+                if (assgnd_access.count(item.first)) {
+                    nml->m_access = assgnd_access[item.first];
+                } else if (nml->m_access != ASR::accessType::Private) {
+                    nml->m_access = dflt_access;
+                }
             }
         }
         for (auto &name : module_instantiated_symbols) {

@@ -2856,6 +2856,42 @@ semantic error: the bounds of a substring in EQUIVALENCE must be constant
 7758 |     equivalence (s(:n), b)  ! {Error} the bounds of a substring in EQUIVALENCE must be constant
      |                  ^^^^^ not a constant substring
 
+semantic error: Private namelist `nml_before` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7796:38
+     |
+7796 |     use cc1_priv_nml_direct_m, only: nml_before  ! {Error} Private namelist `nml_before` cannot be imported
+     |                                      ^^^^^^^^^^ 
+
+semantic error: Private namelist `nml_after` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7800:38
+     |
+7800 |     use cc1_priv_nml_direct_m, only: nml_after  ! {Error} Private namelist `nml_after` cannot be imported
+     |                                      ^^^^^^^^^ 
+
+semantic error: Private namelist `nml_dflt` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7804:39
+     |
+7804 |     use cc1_priv_nml_default_m, only: nml_dflt  ! {Error} Private namelist `nml_dflt` cannot be imported
+     |                                       ^^^^^^^^ 
+
+semantic error: Private namelist `nml_pub` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7808:44
+     |
+7808 |     use cc1_priv_nml_reexport_named, only: nml_pub  ! {Error} Private namelist `nml_pub` cannot be imported
+     |                                            ^^^^^^^ 
+
+semantic error: Private namelist `nml_alias` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7812:44
+     |
+7812 |     use cc1_priv_nml_reexport_named, only: nml_alias  ! {Error} Private namelist `nml_alias` cannot be imported
+     |                                            ^^^^^^^^^ 
+
+semantic error: Private namelist `nml_pub` cannot be imported
+    --> tests/errors/continue_compilation_1.f90:7816:46
+     |
+7816 |     use cc1_priv_nml_reexport_default, only: nml_pub  ! {Error} Private namelist `nml_pub` cannot be imported
+     |                                              ^^^^^^^ 
+
 semantic error: Restriction type mismatch with provided function argument
     --> tests/errors/continue_compilation_1.f90:1832:33
      |
